@@ -48,20 +48,56 @@ OWNER_BY_AREA = {
 
 
 def classify_issue(issue):
-    """STARTER STUB - intentionally incomplete.
+    """Classify one issue using the rules in tasks/acceptance.json."""
+    severity = issue.get("severity")
+    impact_scope = issue.get("impactScope")
+    area = issue.get("area")
+    repro_rate = issue.get("reproRate", 0)
 
-    Backend Agent (task_003_backend) must implement the full rules described
-    in tasks/acceptance.json so that scripts/check_api.py passes.
-    Right now every issue is forced to P2 with the minimum fields, so the
-    API check is expected to FAIL until this function is completed.
-    """
+    reasons = []
+    if severity == "High" and impact_scope in ("System", "Multi-device"):
+        reasons.append("High severity with broad impact scope")
+    if repro_rate >= 70 and area in CRITICAL_AREAS:
+        reasons.append("High reproduction rate in a critical area")
+
+    if reasons:
+        priority = "P0"
+    else:
+        if severity == "Medium":
+            reasons.append("Medium severity")
+        if repro_rate >= 40:
+            reasons.append("Reproduction rate is at least 40 percent")
+        if impact_scope == "App-wide":
+            reasons.append("App-wide impact scope")
+        priority = "P1" if reasons else "P2"
+        if priority == "P2":
+            reasons.append("Does not meet P0 or P1 criteria")
+
+    required_tests = ["Smoke"]
+    if priority in ("P0", "P1"):
+        required_tests.append("Regression")
+    if impact_scope == "Multi-device":
+        required_tests.append("Device Matrix")
+    area_test = {
+        "Camera": "Camera Smoke",
+        "Battery": "Battery Drain",
+        "Connectivity": "Reconnect",
+        "Foldable UX": "Foldable Layout",
+    }.get(area)
+    if area_test and area_test not in required_tests:
+        required_tests.append(area_test)
+
+    owner_review = priority == "P0" or (
+        priority == "P1" and area in CRITICAL_AREAS
+    )
+
     return {
         "id": issue.get("id"),
-        "priority": "P2",
-        "requiredTests": ["Smoke"],
-        "ownerReview": False,
-        "owner": "",
-        "reasons": ["TODO: classify_issue is not implemented yet"],
+        "priority": priority,
+        "requiredTests": required_tests,
+        "ownerReview": owner_review,
+        "owner": OWNER_BY_AREA.get(area, ""),
+        "reasons": reasons,
     }
 
 
